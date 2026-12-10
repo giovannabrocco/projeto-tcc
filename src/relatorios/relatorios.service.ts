@@ -16,7 +16,7 @@ const diaDe = (d: Date) => local(d).toISOString().slice(0, 10);
 export class RelatoriosService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Plano limita quantos meses de histórico aparecem nos relatórios (Essencial 6, Intermediário 12, Premium sem limite). */
+  /** Plano limita quantos meses de histórico aparecem nos relatórios (Essencial 12, Intermediário 24, Premium sem limite). */
   private async historicoDesde(idIgreja: number): Promise<Date | null> {
     const ass = await this.prisma.assinatura.findUnique({ where: { id_igreja: idIgreja }, include: { Plano: true } });
     const meses = ass?.Plano.historico_meses;
