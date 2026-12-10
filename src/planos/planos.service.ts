@@ -27,10 +27,10 @@ export const mapPlano = (p: Plano) => ({
 export class PlanosService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Garante os 3 planos no banco sem sobrescrever ajustes feitos depois (preço, limites...). */
+  /** Grava os 3 planos no banco a cada subida da API, mantendo preço e limites iguais aos do TCC (planos.constants.ts). */
   async onModuleInit() {
     for (const p of PLANOS_PADRAO) {
-      await this.prisma.plano.upsert({ where: { id_plano: p.id_plano }, create: p, update: {} });
+      await this.prisma.plano.upsert({ where: { id_plano: p.id_plano }, create: p, update: p });
     }
   }
 
