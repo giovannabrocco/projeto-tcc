@@ -50,8 +50,16 @@ precisaria de migração de dados). Em máquina limpa: `npx prisma migrate reset
 - **Cobrança (novo)**: `tb_plano`, `tb_assinatura` (1 por igreja), `tb_fatura` (1 por cobrança recorrente do MP),
   `tb_promocao` (cupom) e `tb_desconto` (cupom usado por assinatura), `tb_evento_pagamento` (auditoria de todo webhook).
 
-Os 3 planos (Essencial R$49 / Intermediário R$99 / Premium R$179, valores do TCC) são gravados automaticamente na
-subida da API **sem sobrescrever** o que você alterar depois no banco. `NULL` num limite = ilimitado.
+Os 3 planos seguem o TCC (seção 3.3, Figura 13):
+
+| Plano | Mensalidade | Membros | Células | Usuários | Histórico |
+|---|---|---|---|---|---|
+| Essencial | R$ 49 | 150 | 10 | 15 | 12 meses |
+| Intermediário | R$ 119 | 600 | 40 | 60 | 24 meses |
+| Premium | R$ 229 | ilimitado | ilimitado | ilimitado | completo |
+
+Eles ficam em `src/planos/planos.constants.ts` e são regravados no banco toda vez que a API sobe, então
+para mudar preço ou limite basta alterar esse arquivo. `NULL` num limite = ilimitado.
 
 ## 3. Regras de negócio implementadas
 
