@@ -85,7 +85,7 @@ describe('Conectus API (e2e)', () => {
       expect(r.body.igreja.plano).toBe('ESSENCIAL');
       expect(r.body.igreja.assinatura.status).toBe('TESTE');
       expect(r.body.igreja.assinatura.diasRestantes).toBe(7);
-      expect(r.body.igreja.limites).toEqual({ membros: 100, celulas: 5, usuarios: 3 });
+      expect(r.body.igreja.limites).toEqual({ membros: 150, celulas: 10, usuarios: 15 });
       S.admin = r.body.token;
       S.idIgreja = r.body.igreja.idIgreja;
       expect(mail.enviados.some((m) => m.assunto === 'boas-vindas')).toBe(true);
@@ -145,8 +145,12 @@ describe('Conectus API (e2e)', () => {
       S.vol = (await api().post('/api/auth/login').send({ email: 'carol@nova.com', senha: 'temporaria-1' })).body.token;
       S.lider1 = (await api().post('/api/auth/login').send({ email: 'pedro@nova.com', senha: 'temporaria-1' })).body.token;
     });
-    it('4º usuário no plano Essencial (limite 3) => 403 LIMITE_PLANO', async () => {
-      const r = await api().post('/api/usuarios').set(auth(S.admin)).send({ nome: 'Quarto', email: 'q@nova.com', perfil: 'LIDER', senhaTemporaria: 'temporaria-1' }).expect(403);
+    it('16º usuário no plano Essencial (limite 15) => 403 LIMITE_PLANO', async () => {
+      // já existem 3 usuários (admin, voluntária e líder): completa os 15 do plano
+      for (let i = 4; i <= 15; i++) {
+        await api().post('/api/usuarios').set(auth(S.admin)).send({ nome: `Voluntário ${i}`, email: `vol${i}@nova.com`, perfil: 'VOLUNTARIO', senhaTemporaria: 'temporaria-1' }).expect(201);
+      }
+      const r = await api().post('/api/usuarios').set(auth(S.admin)).send({ nome: 'Excedente', email: 'q@nova.com', perfil: 'LIDER', senhaTemporaria: 'temporaria-1' }).expect(403);
       expect(r.body.codigo).toBe('LIMITE_PLANO');
     });
     it('voluntário não acessa /usuarios (RC03)', async () => {
@@ -442,7 +446,7 @@ describe('Conectus API (e2e)', () => {
       const r = await api().get('/api/assinatura').set(auth(S.admin)).expect(200);
       expect(r.body.status).toBe('TESTE');
       expect(r.body.podeFazerCheckout).toBe(true);
-      expect(r.body.limites.celulas).toBe(20);
+      expect(r.body.limites.celulas).toBe(40);
       expect(r.body.uso.celulas).toBe(2);
     });
     it('somente ADMIN acessa /assinatura', async () => {
@@ -456,7 +460,7 @@ describe('Conectus API (e2e)', () => {
       expect(c.body).toMatchObject({ valido: true, percDesconto: 20 });
       const r = await api().post('/api/assinatura/checkout').set(auth(S.admin)).send({ plano: 'INTERMEDIARIO', cupom: 'BEMVINDO20', emailPagador: 'pagador@mp.com' }).expect(201);
       expect(r.body.initPoint).toMatch(/^https:\/\/mp\.test\/checkout\//);
-      expect(r.body.valor).toBe(79.2); // 99 - 20%
+      expect(r.body.valor).toBe(95.2); // 119 - 20%
       S.pre = r.body.idAssinaturaMp;
       expect(mp.assinaturas.get(S.pre).external_reference).toBe(`igreja:${S.idIgreja}|plano:INTERMEDIARIO|cupom:BEMVINDO20`);
     });
@@ -467,7 +471,7 @@ describe('Conectus API (e2e)', () => {
       const r = await api().get('/api/assinatura').set(auth(S.admin)).expect(200);
       expect(r.body.status).toBe('ATIVA');
       expect(r.body.formaCobranca).toBe('MERCADO_PAGO');
-      expect(r.body.valorCobrado).toBe(79.2);
+      expect(r.body.valorCobrado).toBe(95.2);
       expect(r.body.cupom).toMatchObject({ codigo: 'BEMVINDO20', percDesconto: 20 });
       expect(r.body.podeFazerCheckout).toBe(false);
       expect(Math.round((new Date(r.body.vencimento).getTime() - Date.now()) / 86400000)).toBe(30);
@@ -483,7 +487,7 @@ describe('Conectus API (e2e)', () => {
       await webhook('subscription_authorized_payment', 'ap_1').expect(200);
       const r = await api().get('/api/assinatura').set(auth(S.admin)).expect(200);
       expect(r.body.faturas).toHaveLength(1);
-      expect(r.body.faturas[0]).toMatchObject({ status: 'PAGA', valorPago: 79.2, valorTotal: 99 });
+      expect(r.body.faturas[0]).toMatchObject({ status: 'PAGA', valorPago: 95.2, valorTotal: 119 });
       expect(r.body.ultimoPagamento).toBeTruthy();
     });
     it('segundo checkout enquanto já é assinante => 409 JA_ASSINANTE', async () => {
@@ -491,7 +495,7 @@ describe('Conectus API (e2e)', () => {
       expect(r.body.codigo).toBe('JA_ASSINANTE');
     });
     it('assinatura duplicada autorizada é cancelada no MP (evita cobrança em dobro)', async () => {
-      const dup = await mp.criarAssinatura({ motivo: 'dup', referencia: `igreja:${S.idIgreja}|plano:PREMIUM`, emailPagador: 'x@x.com', valor: 179 });
+      const dup = await mp.criarAssinatura({ motivo: 'dup', referencia: `igreja:${S.idIgreja}|plano:PREMIUM`, emailPagador: 'x@x.com', valor: 229 });
       mp.autorizar(dup.id, dia(30));
       await webhook('subscription_preapproval', dup.id).expect(200);
       expect(mp.assinaturas.get(dup.id).status).toBe('cancelled');
@@ -500,16 +504,16 @@ describe('Conectus API (e2e)', () => {
     it('upgrade vale na hora e atualiza o valor no MP (cupom mantido)', async () => {
       const r = await api().post('/api/assinatura/plano').set(auth(S.admin)).send({ plano: 'PREMIUM' }).expect(200);
       expect(r.body.planoId).toBe('PREMIUM');
-      expect(mp.assinaturas.get(S.pre).auto_recurring.transaction_amount).toBe(143.2); // 179 - 20%
+      expect(mp.assinaturas.get(S.pre).auto_recurring.transaction_amount).toBe(183.2); // 229 - 20%
     });
     it('downgrade é agendado; bloqueado se o uso não couber no plano menor', async () => {
-      // uso: 4 usuários ativos > limite 3 do Essencial
+      // uso: 17 usuários ativos > limite 15 do Essencial
       const x = await api().post('/api/assinatura/plano').set(auth(S.admin)).send({ plano: 'ESSENCIAL' }).expect(409);
       expect(x.body.codigo).toBe('USO_EXCEDE_PLANO');
       const r = await api().post('/api/assinatura/plano').set(auth(S.admin)).send({ plano: 'INTERMEDIARIO' }).expect(200);
       expect(r.body.planoId).toBe('PREMIUM');
       expect(r.body.planoPendente.idPlano).toBe('INTERMEDIARIO');
-      expect(mp.assinaturas.get(S.pre).auto_recurring.transaction_amount).toBe(79.2);
+      expect(mp.assinaturas.get(S.pre).auto_recurring.transaction_amount).toBe(95.2);
     });
     it('próxima cobrança aprovada aplica o downgrade agendado', async () => {
       mp.autorizar(S.pre, dia(60));
