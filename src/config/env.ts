@@ -40,6 +40,8 @@ export const env = {
   get smtpUser() { return process.env.SMTP_USER ?? ''; },
   get smtpPass() { return process.env.SMTP_PASS ?? ''; },
   get smtpFrom() { return process.env.SMTP_FROM ?? 'Conectus <nao-responda@conectus.app>'; },
+  /** Brevo (API HTTPS). Preferido ao SMTP: Railway e outras hospedagens bloqueiam SMTP nos planos básicos. */
+  get brevoApiKey() { return process.env.BREVO_API_KEY ?? ''; },
 
   // painel interno da plataforma (cupons)
   get plataformaKey() { return process.env.PLATAFORMA_ADMIN_KEY ?? ''; },
