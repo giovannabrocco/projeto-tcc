@@ -15,8 +15,8 @@ export interface Endereco {
 
 /**
  * CEP -> endereço + coordenadas (necessárias ao cálculo de distância/Haversine do matching).
- * 1) BrasilAPI v2 (traz coordenadas quando disponíveis)   2) ViaCEP (só endereço)
- * 3) Nominatim/OpenStreetMap para obter lat/lng quando as anteriores não trazem.
+ * Endereço: 1) BrasilAPI v2  2) ViaCEP.
+ * Coordenadas: Nominatim/OpenStreetMap pela rua/bairro; se não achar, a da BrasilAPI; por fim, a da cidade.
  * Resultado fica em cache em memória (CEP não muda).
  */
 @Injectable()
@@ -55,11 +55,15 @@ export class GeoService {
       }
     }
 
-    if (end.latitude === null || end.longitude === null) {
-      const pos = await this.geocodificar(end);
-      end.latitude = pos?.latitude ?? null;
-      end.longitude = pos?.longitude ?? null;
-    }
+    // A BrasilAPI costuma devolver só o centro da cidade (todos os CEPs de Ribeirão Preto caíam no
+    // mesmo ponto e a distância do matching dava sempre 0 km). Por isso tentamos antes a rua/bairro no
+    // Nominatim e só usamos a coordenada da BrasilAPI (ou a da cidade) se não houver nada mais preciso.
+    const aproximada = end.latitude !== null && end.longitude !== null
+      ? { latitude: end.latitude, longitude: end.longitude }
+      : null;
+    const pos = (await this.geocodificar(end, false)) ?? aproximada ?? (await this.geocodificar(end, true));
+    end.latitude = pos?.latitude ?? null;
+    end.longitude = pos?.longitude ?? null;
     this.cache.set(cep, end);
     return end;
   }
@@ -82,12 +86,14 @@ export class GeoService {
     }
   }
 
-  private async geocodificar(e: Endereco) {
-    const consultas = [
-      [e.rua, e.bairro, e.cidade, e.estado],
-      [e.bairro, e.cidade, e.estado],
-      [e.cidade, e.estado],
-    ]
+  /** soCidade=false: rua/bairro (ponto preciso); true: só a cidade (último recurso). */
+  private async geocodificar(e: Endereco, soCidade: boolean) {
+    const consultas = (soCidade
+      ? [[e.cidade, e.estado]]
+      : [
+          [e.rua, e.bairro, e.cidade, e.estado],
+          [e.bairro, e.cidade, e.estado],
+        ])
       .map((p) => p.filter(Boolean).join(', '))
       .filter((q) => q.length > 3);
     for (const q of consultas) {
