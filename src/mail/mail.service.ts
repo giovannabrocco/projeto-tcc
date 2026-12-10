@@ -3,8 +3,11 @@ import * as nodemailer from 'nodemailer';
 import { env } from '../config/env';
 
 /**
- * Envio de e-mails. Sem SMTP configurado (.env) o conteúdo é apenas LOGADO no console —
- * útil em desenvolvimento e na demonstração do TCC. Falha de e-mail nunca derruba a requisição.
+ * Envio de e-mails, nesta ordem de preferência:
+ *  1. Brevo (BREVO_API_KEY): API HTTPS, funciona mesmo onde SMTP é bloqueado (ex.: Railway);
+ *  2. SMTP (SMTP_HOST...): bom para rodar localmente;
+ *  3. nenhum configurado: o conteúdo é apenas LOGADO no console (desenvolvimento/demonstração).
+ * Falha de e-mail nunca derruba a requisição.
  */
 @Injectable()
 export class MailService {
@@ -23,10 +26,29 @@ export class MailService {
     return this.transporter;
   }
 
+  /** Separa "Nome <email>" do SMTP_FROM; sem os sinais de < >, tudo é tratado como e-mail. */
+  private get remetente() {
+    const m = env.smtpFrom.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+    return m ? { name: m[1] || 'Conectus', email: m[2].trim() } : { name: 'Conectus', email: env.smtpFrom.trim() };
+  }
+
+  private async enviarBrevo(para: string, assunto: string, texto: string) {
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': env.brevoApiKey },
+      body: JSON.stringify({ sender: this.remetente, to: [{ email: para }], subject: assunto, textContent: texto }),
+    });
+    if (!r.ok) throw new Error(`Brevo respondeu ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  }
+
   async enviar(para: string, assunto: string, texto: string) {
     try {
+      if (env.brevoApiKey) {
+        await this.enviarBrevo(para, assunto, texto);
+        return true;
+      }
       if (!this.tx) {
-        this.logger.log(`(SMTP não configurado) Para: ${para} | ${assunto}\n${texto}`);
+        this.logger.log(`(e-mail não configurado) Para: ${para} | ${assunto}\n${texto}`);
         return false;
       }
       await this.tx.sendMail({ from: env.smtpFrom, to: para, subject: assunto, text: texto });
