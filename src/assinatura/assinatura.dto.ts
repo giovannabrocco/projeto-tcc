@@ -7,7 +7,6 @@ export class CheckoutDto {
   @IsOptional() @IsString() @MaxLength(40)
   cupom?: string;
 
-  /** e-mail da conta Mercado Pago que vai pagar (padrão: e-mail do administrador) */
   @IsOptional() @IsEmail({}, { message: 'E-mail inválido.' })
   emailPagador?: string;
 }

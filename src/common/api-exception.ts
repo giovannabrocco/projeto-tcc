@@ -1,6 +1,5 @@
 import { HttpException } from '@nestjs/common';
 
-/** Erro no formato do contrato: { message, codigo?, campos? } */
 export class ApiException extends HttpException {
   constructor(
     status: number,

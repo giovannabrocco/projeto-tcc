@@ -35,7 +35,6 @@ export class DadosAdminDto {
   telefone?: string;
 }
 
-/** POST /igrejas — onboarding SaaS (tela "Quero ser assinante") */
 export class CriarIgrejaDto {
   @ValidateNested() @Type(() => DadosIgrejaDto)
   igreja: DadosIgrejaDto;
@@ -44,7 +43,6 @@ export class CriarIgrejaDto {
   administrador: DadosAdminDto;
 }
 
-/** PUT /igrejas/atual */
 export class AtualizarIgrejaDto {
   @IsString() @IsNotEmpty({ message: 'Informe o nome da igreja.' }) @MaxLength(120)
   nomeIgreja: string;
@@ -61,7 +59,6 @@ export class AtualizarIgrejaDto {
   @IsOptional() @IsString() @MaxLength(20)
   telefone?: string;
 
-  /** Troca de plano (mesma regra de POST /assinatura/plano) */
   @IsOptional() @IsString()
   plano?: string;
 }

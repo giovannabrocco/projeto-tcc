@@ -19,7 +19,6 @@ export class TriagemService {
     private readonly matching: MatchingService,
   ) {}
 
-  /** Fila de triagem: mais antigos primeiro, cada um com a melhor célula sugerida. */
   async pendentes(u: UsuarioAutenticado) {
     const [lista, celulas] = await Promise.all([
       this.prisma.membro.findMany({
@@ -40,7 +39,6 @@ export class TriagemService {
     });
   }
 
-  /** UC003a — executa o matching e grava um log SUGERIDA por célula sugerida (RF01, RC04 < 3 s). */
   async executarMatching(u: UsuarioAutenticado, idMembro: number) {
     const inicio = Date.now();
     const m = await this.membros.doTenant(u, idMembro);
@@ -80,11 +78,6 @@ export class TriagemService {
     return { membro: mapMembro(m), sugestoes, scoreMinimo: SCORE_MINIMO, tempoMs: Date.now() - inicio };
   }
 
-  /**
-   * UC003 — confirma a alocação. Tudo em UMA transação e à prova de concorrência:
-   *  - o membro só é "reivindicado" se ainda estiver aberto (dois voluntários não alocam o mesmo membro);
-   *  - a vaga só é consumida se a célula estiver ativa e com capacidade (UPDATE condicional — RC06).
-   */
   async alocar(u: UsuarioAutenticado, idMembro: number, dto: AlocacaoDto) {
     const m = await this.membros.doTenant(u, idMembro);
     if (!ABERTOS.includes(m.status_membro as any)) {
@@ -102,7 +95,6 @@ export class TriagemService {
       falhar(409, `A célula "${cel.nome_celula}" é exclusiva para ${publico}. Escolha outra célula.`, { codigo: 'PERFIL_INCOMPATIVEL' });
     }
     const modo = dto.modo ?? 'MANUAL';
-    // escore da célula escolhida, calculado ANTES de consumir a vaga (para o log da triagem manual)
     const calc = calcularMatching(membroMatch, [paraCelulaMatch(cel)], { limite: 1 })[0];
 
     const idLog = await this.prisma.$transaction(async (tx) => {

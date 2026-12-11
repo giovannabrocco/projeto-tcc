@@ -9,7 +9,6 @@ import { AlterarSenhaDto, EsqueciSenhaDto, LoginDto, RedefinirSenhaDto } from '.
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  // UC001 — limite anti força-bruta: 10 tentativas por minuto por IP
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')

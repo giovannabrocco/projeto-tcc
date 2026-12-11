@@ -28,7 +28,6 @@ export class ListaEsperaService {
         tentativas: e.tentativas,
         membro: mapMembro(e.Membro),
         melhorSugestao: melhor ? { ...resumoCelula(melhor.celula), score: melhor.score, compativel: melhor.compativel } : null,
-        // RF08: há célula compatível com vaga => o voluntário/administrador é avisado
         vagaDisponivel: !!melhor && melhor.score >= SCORE_MINIMO,
       };
     });

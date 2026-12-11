@@ -19,12 +19,10 @@ export class MembrosService {
     private readonly geo: GeoService,
   ) {}
 
-  /** Célula ativa que o usuário (perfil LIDER) lidera. */
   celulaDoLider(idUsuario: number) {
     return this.prisma.celula.findFirst({ where: { id_lider: idUsuario, ativa: true } });
   }
 
-  /** Busca no tenant e, para LIDER, restringe aos membros da própria célula (403). */
   async doTenant(u: UsuarioAutenticado, id: number, opcoes: { exigirCelulaDoLider?: boolean } = {}) {
     const m = await this.prisma.membro.findFirst({ where: { id_membro: id, id_igreja: u.idIgreja }, include: INCLUDE_MEMBRO });
     if (!m) falhar(404, 'Membro não encontrado.');
@@ -73,7 +71,6 @@ export class MembrosService {
     };
   }
 
-  // ---------------------------------------------------------------- cadastro
   private async prepararDados(u: UsuarioAutenticado, dto: SalvarMembroDto, existente?: { id_membro: number; cep: string }) {
     const nasc = new Date(dto.dataNascimento);
     const hoje = new Date();
@@ -95,7 +92,6 @@ export class MembrosService {
       if (!ind) falhar(400, 'Membro indicador não encontrado.', { campos: { indicadoPor: 'Indicador inválido.' } });
     }
 
-    // geocodificação (necessária ao matching). Falha de CEP inexistente = 400; sem coordenadas = salva sem.
     let latitude = dto.latitude ?? null;
     let longitude = dto.longitude ?? null;
     let cidade = dto.cidade?.trim() ?? '';
@@ -134,6 +130,11 @@ export class MembrosService {
   }
 
   async criar(u: UsuarioAutenticado, dto: SalvarMembroDto) {
+    if (dto.consentimentoLgpd !== true) {
+      falhar(400, 'É necessário o consentimento do visitante para guardar os dados (LGPD).', {
+        campos: { consentimentoLgpd: 'Confirme a autorização do visitante para continuar.' },
+      });
+    }
     await this.planos.verificarLimite(u.idIgreja, 'membros');
     const dados = await this.prepararDados(u, dto);
     const m = await this.prisma.membro.create({
@@ -163,7 +164,6 @@ export class MembrosService {
     return mapMembro(m);
   }
 
-  // ---------------------------------------------------------------- saída / desligamento
   async registrarSaida(u: UsuarioAutenticado, id: number, motivo: string | undefined, reencaminhar: boolean) {
     const m = await this.doTenant(u, id, { exigirCelulaDoLider: false });
     if (!m.id_celula_alocada) falhar(400, 'O membro não está alocado em uma célula.');
@@ -174,6 +174,11 @@ export class MembrosService {
     if (!motivo?.trim()) falhar(400, 'Informe o motivo da saída.', { campos: { motivo: 'Obrigatório.' } });
 
     const r = await this.prisma.$transaction(async (tx) => {
+      const reivindicado = await tx.membro.updateMany({
+        where: { id_membro: id, id_celula_alocada: m.id_celula_alocada },
+        data: { id_celula_alocada: null, status_membro: reencaminhar ? 'AGUARDANDO_TRIAGEM' : 'DESLIGADO' },
+      });
+      if (reivindicado.count === 0) falhar(409, 'A saída deste membro já foi registrada.', { codigo: 'SAIDA_JA_REGISTRADA' });
       await tx.historico_Celulas.updateMany({
         where: { id_membro: id, dta_saida: null },
         data: { dta_saida: hojeBrasilia(), motivo_saida: motivo.trim() },
@@ -182,19 +187,11 @@ export class MembrosService {
         where: { id_celula: m.id_celula_alocada, capacidade_atual: { gt: 0 } },
         data: { capacidade_atual: { decrement: 1 } },
       });
-      return tx.membro.update({
-        where: { id_membro: id },
-        data: { id_celula_alocada: null, status_membro: reencaminhar ? 'AGUARDANDO_TRIAGEM' : 'DESLIGADO' },
-        include: INCLUDE_MEMBRO,
-      });
+      return tx.membro.findUnique({ where: { id_membro: id }, include: INCLUDE_MEMBRO });
     });
     return mapMembro(r);
   }
 
-  /**
-   * LGPD (art. 18): exclusão definitiva dos dados do membro. Histórico, logs, feedbacks e lista de
-   * espera dele são removidos em cascata. Se estava em uma célula, a vaga é devolvida.
-   */
   async excluir(u: UsuarioAutenticado, id: number) {
     const m = await this.doTenant(u, id);
     await this.prisma.$transaction(async (tx) => {

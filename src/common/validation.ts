@@ -10,7 +10,6 @@ function coletar(erros: ValidationError[], prefixo = '', saida: Record<string, s
   return saida;
 }
 
-/** ValidationPipe que responde 400 com { message, campos: { campo: "erro" } }. */
 export const criarValidationPipe = () =>
   new ValidationPipe({
     whitelist: true,

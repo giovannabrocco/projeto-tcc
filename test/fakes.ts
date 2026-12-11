@@ -1,7 +1,6 @@
 import { falhar } from '../src/common/api-exception';
 import { Injectable } from '@nestjs/common';
 
-/** CEP -> coordenadas fixas (sem rede) */
 const CEPS: Record<string, { bairro: string; cidade: string; lat: number; lng: number }> = {
   '04010100': { bairro: 'Vila Mariana', cidade: 'São Paulo', lat: -23.5893, lng: -46.6346 },
   '05422000': { bairro: 'Pinheiros', cidade: 'São Paulo', lat: -23.5662, lng: -46.6918 },
@@ -31,7 +30,6 @@ export class MailFake {
   aviso(para: string, assunto: string, corpo: string) { return this.enviar(para, assunto, corpo); }
 }
 
-/** Mercado Pago em memória: o teste "faz de conta" que o cliente pagou. */
 @Injectable()
 export class MpFake {
   configurado = true;
@@ -53,7 +51,6 @@ export class MpFake {
   async obterPagamentoRecorrente(id: string) { const a = this.pagamentos.get(id); if (!a) falhar(404, 'não encontrada', { codigo: 'MP_NAO_ENCONTRADO' }); return a; }
   assinaturaWebhookValida() { return true; }
 
-  // ---- ações do "cliente"
   autorizar(id: string, proximaCobranca: Date) {
     const a = this.assinaturas.get(id); a.status = 'authorized'; a.next_payment_date = proximaCobranca.toISOString();
   }

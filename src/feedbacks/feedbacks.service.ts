@@ -14,7 +14,6 @@ export class FeedbacksService {
     private readonly membros: MembrosService,
   ) {}
 
-  /** UC007 — lista os integrantes da célula com o último feedback de cada um. */
   async acompanhamento(u: UsuarioAutenticado, idCelulaParam?: number) {
     let idCelula = idCelulaParam;
     if (u.perfil === 'LIDER') idCelula = (await this.membros.celulaDoLider(u.idUsuario))?.id_celula;

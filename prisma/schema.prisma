@@ -1,7 +1,3 @@
-// Conectus — schema v2 (SaaS multitenant + assinatura via Mercado Pago)
-// Convenção mantida do projeto: colunas em snake_case, tabelas com prefixo tb_.
-// A API converte para camelCase nas respostas (ver docs/API_CONTRACT.md do front-end).
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -11,7 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-// ------------------------------------------------------------------ enums
 enum Perfil {
   ADMINISTRADOR
   LIDER
@@ -36,11 +31,6 @@ enum StatusEspera {
   RESOLVIDO
 }
 
-// TESTE     -> período gratuito rodando
-// ATIVA     -> pagamento em dia
-// ATRASADA  -> cobrança recusada/atrasada, ainda dentro da carência
-// CANCELADA -> cliente cancelou; usa até o fim do período já pago
-// EXPIRADA  -> teste acabou / carência esgotada / período pago acabou => BLOQUEADA (somente leitura)
 enum StatusAssinatura {
   TESTE
   ATIVA
@@ -56,7 +46,6 @@ enum StatusFatura {
   ESTORNADA
 }
 
-// ------------------------------------------------------------------ tenant
 model Igreja {
   id_igreja          Int      @id @default(autoincrement())
   nome_igreja        String
@@ -65,7 +54,6 @@ model Igreja {
   estado             String
   telefone           String?
   ativo              Boolean  @default(true)
-  // Hierarquia opcional (igreja central -> filiais). Nulo = igreja independente/central.
   id_central         Int?
   dtahora_criado     DateTime @default(now())
   dtahora_atualizado DateTime @updatedAt
@@ -89,7 +77,6 @@ model Usuario {
   senha              String
   perfil             Perfil
   ativo              Boolean  @default(true)
-  // true quando a senha foi definida pelo administrador: o front deve pedir a troca no 1º login
   senha_temporaria   Boolean  @default(false)
   dtahora_criado     DateTime @default(now())
   dtahora_atualizado DateTime @updatedAt
@@ -119,7 +106,6 @@ model Token_Senha {
   @@map("tb_token_senha")
 }
 
-// ------------------------------------------------------------------ células
 model Celula {
   id_celula          Int      @id @default(autoincrement())
   id_igreja          Int
@@ -127,9 +113,9 @@ model Celula {
   nome_celula        String
   capacidade_maxima  Int
   capacidade_atual   Int      @default(0)
-  hora_celula        String   // HH:MM
-  dia_semana         String   // SEG TER QUA QUI SEX SAB DOM
-  perfil_grupo       String   // JOVENS UNIVERSITARIOS CASAIS ...
+  hora_celula        String
+  dia_semana         String
+  perfil_grupo       String
   faixa_etaria_min   Int
   faixa_etaria_max   Int
   cep                String
@@ -154,7 +140,6 @@ model Celula {
   @@map("tb_celula")
 }
 
-// ------------------------------------------------------------------ membros
 model Membro {
   id_membro          Int          @id @default(autoincrement())
   id_igreja          Int
@@ -163,19 +148,19 @@ model Membro {
   nome_completo      String
   email              String?
   data_nascimento    DateTime     @db.Date
-  genero             String       // F | M
-  estado_civil       String       // SOLTEIRO CASADO DIVORCIADO VIUVO
-  telefone           String       // texto: "(11) 91234-5678" não cabe em Int
+  genero             String
+  estado_civil       String
+  telefone           String
   cep                String
   bairro_membro      String
   cidade             String
   latitude_membro    Float?
   longitude_membro   Float?
   perfil_interesse   String       @default("")
-  indicado_por       Int?         // id_membro de quem indicou
+  indicado_por       Int?
   observacoes        String       @default("")
   status_membro      StatusMembro @default(AGUARDANDO_TRIAGEM)
-  indlgpd            Boolean      @default(false) // consentimento LGPD
+  indlgpd            Boolean      @default(false)
   dtahora_cadastro   DateTime     @default(now())
   dtahora_atualizado DateTime     @updatedAt
 
@@ -229,7 +214,6 @@ model Historico_Celulas {
   @@map("tb_historico_celulas")
 }
 
-// ------------------------------------------------------------------ triagem
 model Log_Triagem {
   id_log             Int           @id @default(autoincrement())
   id_membro          Int
@@ -272,7 +256,7 @@ model Feedback {
   id_feedback          Int       @id @default(autoincrement())
   id_membro            Int
   id_log_triagem       Int?
-  status_adaptacao     String    // RESPONDEU NAO_RESPONDEU PARTICIPANDO
+  status_adaptacao     String
   nota_integracao      Int?
   permaneceu_na_celula Boolean   @default(true)
   dta_visita           DateTime? @db.Date
@@ -301,13 +285,11 @@ model Notificacao_Lida {
   @@map("tb_notificacao_lida")
 }
 
-// ------------------------------------------------------------------ planos e cobrança
 model Plano {
-  id_plano           String   @id // ESSENCIAL | INTERMEDIARIO | PREMIUM
+  id_plano           String   @id
   nome               String
   descricao          String   @default("")
   valor              Decimal  @db.Decimal(10, 2)
-  // null = ilimitado
   limite_membros     Int?
   limite_celulas     Int?
   limite_usuarios    Int?
@@ -323,16 +305,15 @@ model Plano {
   @@map("tb_plano")
 }
 
-// Uma assinatura por igreja (o cliente do SaaS é a igreja, não o usuário).
 model Assinatura {
   id_assinatura      Int              @id @default(autoincrement())
   id_igreja          Int              @unique
   id_plano           String
-  id_plano_pendente  String?          // downgrade agendado para o fim do período
+  id_plano_pendente  String?
   status             StatusAssinatura @default(TESTE)
   dta_inicio_teste   DateTime?
   dta_fim_teste      DateTime?
-  dtavencimento      DateTime?        // fim do período já pago / próxima cobrança
+  dtavencimento      DateTime?
   dtaultpagamento    DateTime?
   dta_cancelamento   DateTime?
   mp_preapproval_id  String?          @unique
@@ -352,7 +333,6 @@ model Assinatura {
   @@map("tb_assinatura")
 }
 
-// Cada cobrança recorrente do Mercado Pago vira uma fatura (histórico de pagamentos).
 model Fatura {
   id_fatura                Int          @id @default(autoincrement())
   id_assinatura            Int
@@ -377,7 +357,6 @@ model Fatura {
   @@map("tb_fatura")
 }
 
-// Cupom de desconto (gerenciado pela plataforma, aplicado no checkout)
 model Promocao {
   id_promocao        Int      @id @default(autoincrement())
   codigo             String   @unique
@@ -410,7 +389,6 @@ model Desconto {
   @@map("tb_desconto")
 }
 
-// Auditoria/idempotência dos webhooks do Mercado Pago
 model Evento_Pagamento {
   id_evento       Int       @id @default(autoincrement())
   tipo            String

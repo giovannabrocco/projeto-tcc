@@ -1,4 +1,3 @@
-/** Planos do Conectus (TCC, seção 3.3 e Figura 13). `null` = ilimitado. São gravados em tb_plano na subida da API. */
 export const PLANOS_PADRAO = [
   {
     id_plano: 'ESSENCIAL',

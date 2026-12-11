@@ -37,7 +37,6 @@ class AtualizarPromocaoDto {
   maxUsos?: number;
 }
 
-/** Operação interna do dono da plataforma (não é usada pelo front das igrejas). */
 @Public()
 @UseGuards(PlataformaGuard)
 @Controller('plataforma')

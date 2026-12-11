@@ -8,12 +8,6 @@ import { RequisicaoAutenticada } from '../common/types';
 import { avaliarAcesso } from '../assinatura/situacao';
 import { Perfil } from '../../generated/prisma/client';
 
-/**
- * Guard global (única porta de entrada das rotas):
- *  1) autenticação JWT (RNF02) — o idIgreja vem do token/banco, nunca do corpo (RF05);
- *  2) perfil exigido pela rota (@Perfis) — RC03;
- *  3) assinatura: sem acesso => somente leitura (GET), exceto rotas @SemBloqueio.
- */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -38,7 +32,6 @@ export class AuthGuard implements CanActivate {
       return falhar(401, 'Sessão expirada. Entre novamente.');
     }
 
-    // Sempre confere no banco: usuário desativado ou igreja suspensa perde acesso na hora.
     const u = await this.prisma.usuario.findUnique({
       where: { id_usuario: Number(payload.sub) },
       include: { igreja: { include: { assinatura: true } } },

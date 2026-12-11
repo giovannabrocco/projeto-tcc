@@ -82,3 +82,24 @@ describe('calcularMatching', () => {
     expect(Date.now() - t).toBeLessThan(500);
   });
 });
+
+describe('exemplo do TCC (Quadro 25)', () => {
+  const jovens = celula({ idCelula: 1, faixaEtaria: '18-30', latitude: -23.566817, longitude: -46.6346 });
+  const casais = celula({
+    idCelula: 2, perfilGrupo: 'CASAIS', faixaEtaria: '25-45', diaSemana: 'SEX', latitude: -23.578508, longitude: -46.6346,
+  });
+  const res = calcularMatching(membro(), [casais, jovens], { hoje });
+
+  it('a célula de jovens a 2,5 km vence a de casais a 1,2 km', () => {
+    expect(res.map((r) => r.idCelula)).toEqual([1, 2]);
+  });
+  it('escores de 95 e 63 com a pontuação de cada critério', () => {
+    expect(res[0].score).toBe(95);
+    expect(res[1].score).toBe(63);
+    expect(res[0].criterios.distancia.pontuacao).toBeCloseTo(0.864, 3);
+    expect(res[1].criterios.distancia.pontuacao).toBeCloseTo(0.982, 3);
+    expect(res[1].criterios.idade.pontuacao).toBeCloseTo(0.85, 2);
+    expect(res[1].criterios.disponibilidade.pontuacao).toBe(0);
+    expect(res[1].criterios.perfil.pontuacao).toBe(0.15);
+  });
+});
