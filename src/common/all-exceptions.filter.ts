@@ -13,7 +13,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const body = exception.getResponse();
       if (typeof body === 'string') return res.status(status).json({ message: body });
       const b = body as Record<string, any>;
-      const message = Array.isArray(b.message) ? b.message[0] : (b.message ?? exception.message);
+      let message = Array.isArray(b.message) ? b.message[0] : (b.message ?? exception.message);
+      if (status === 400 && /JSON/.test(String(message))) message = 'Formato de dados inválido.';
+      if (status === 404 && /^Cannot (GET|POST|PUT|PATCH|DELETE) /.test(String(message))) message = 'Recurso não encontrado.';
       return res.status(status).json({
         message,
         ...(b.codigo ? { codigo: b.codigo } : {}),
