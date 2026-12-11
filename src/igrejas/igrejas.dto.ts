@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Length, MaxLength, MinLength, ValidateNested } from 'class-validator';
+import { IsDefined, IsEmail, IsNotEmpty, IsObject, IsOptional, IsString, Length, MaxLength, MinLength, ValidateNested } from 'class-validator';
 
 export class DadosIgrejaDto {
   @IsString() @IsNotEmpty({ message: 'Informe o nome da igreja.' }) @MaxLength(120)
@@ -36,9 +36,11 @@ export class DadosAdminDto {
 }
 
 export class CriarIgrejaDto {
+  @IsDefined({ message: 'Informe os dados da igreja.' }) @IsObject({ message: 'Informe os dados da igreja.' })
   @ValidateNested() @Type(() => DadosIgrejaDto)
   igreja: DadosIgrejaDto;
 
+  @IsDefined({ message: 'Informe os dados do administrador.' }) @IsObject({ message: 'Informe os dados do administrador.' })
   @ValidateNested() @Type(() => DadosAdminDto)
   administrador: DadosAdminDto;
 }
