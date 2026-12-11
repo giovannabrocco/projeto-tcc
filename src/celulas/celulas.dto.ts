@@ -1,7 +1,6 @@
 import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { DIAS_SEMANA, PERFIS_GRUPO } from '../common/util';
 
-/** Usado em POST e PUT /celulas */
 export class SalvarCelulaDto {
   @IsString() @IsNotEmpty({ message: 'Informe o nome da célula.' }) @MaxLength(100)
   nomeCelula: string;
@@ -21,7 +20,6 @@ export class SalvarCelulaDto {
   @IsIn(PERFIS_GRUPO as unknown as string[], { message: 'Perfil do grupo inválido.' })
   perfilGrupo: string;
 
-  /** "18-28" */
   @Matches(/^\d{1,3}-\d{1,3}$/, { message: 'Use o formato 18-28.' })
   faixaEtaria: string;
 
@@ -40,7 +38,6 @@ export class SalvarCelulaDto {
   @IsOptional() @IsString() @MaxLength(500)
   descricao?: string;
 
-  /** opcionais: permitem informar a posição manualmente quando o CEP não é geocodificado */
   @IsOptional() @IsNumber() @Min(-90) @Max(90)
   latitude?: number;
 

@@ -20,7 +20,6 @@ export class IgrejasController {
     return this.igrejas.atualizar(u, dto);
   }
 
-  // pública (tela "Quero ser assinante"); limite por IP contra cadastros em massa
   @Public()
   @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
   @Post()

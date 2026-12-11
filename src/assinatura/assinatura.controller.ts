@@ -8,7 +8,6 @@ import { MercadoPagoService } from './mercadopago.service';
 import { PrismaService } from '../global/prisma.service';
 import { falhar } from '../common/api-exception';
 
-/** Todas as rotas de cobrança funcionam MESMO com o sistema bloqueado (@SemBloqueio) — é como se regulariza. */
 @Controller('assinatura')
 @SemBloqueio()
 @Perfis('ADMINISTRADOR')
@@ -20,7 +19,6 @@ export class AssinaturaController {
     return this.assinatura.obter(u.idIgreja);
   }
 
-  /** Valida o cupom para mostrar o desconto na tela de planos (pública). */
   @Public()
   @Get('cupom/:codigo')
   cupom(@Param('codigo') codigo: string) {
@@ -51,7 +49,6 @@ export class AssinaturaController {
   }
 }
 
-/** Webhook do Mercado Pago — configure a URL em "Suas integrações > Webhooks": POST /api/pagamentos/webhook */
 @Controller('pagamentos')
 export class PagamentosController {
   constructor(
@@ -72,7 +69,7 @@ export class PagamentosController {
   ) {
     const dataId = String(query['data.id'] ?? body?.data?.id ?? query.id ?? '');
     const tipo = String(body?.type ?? query.type ?? query.topic ?? '');
-    if (!dataId || !tipo) return { ok: true }; // ping de teste do painel do MP
+    if (!dataId || !tipo) return { ok: true };
 
     if (!this.mp.assinaturaWebhookValida({ xSignature, xRequestId, dataId })) {
       falhar(401, 'Assinatura do webhook inválida.');
@@ -86,9 +83,8 @@ export class PagamentosController {
       await this.prisma.evento_Pagamento.update({ where: { id_evento: evento.id_evento }, data: { processado_em: new Date() } });
     } catch (e) {
       await this.prisma.evento_Pagamento.update({ where: { id_evento: evento.id_evento }, data: { erro: String((e as Error).message).slice(0, 500) } });
-      // id que o MP não conhece (ex.: simulação do painel): responder 200, reenviar não adianta
       if ((e as any)?.getResponse?.()?.codigo === 'MP_NAO_ENCONTRADO') return { ok: true, ignorado: true };
-      throw e; // 5xx => o Mercado Pago reenvia o webhook
+      throw e;
     }
     return { ok: true };
   }

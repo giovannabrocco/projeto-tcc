@@ -1,12 +1,3 @@
-/**
- * Algoritmo de matching (RF01) — lógica pura, sem banco, para ser testável (Jest).
- * Mantém os mesmos pesos/regras do protótipo do front (src/services/mock/matching.js).
- *
- * Escore = Σ (peso_i × pontuação_i), pontuação_i ∈ [0,1], convertido para 0–100.
- *   distância 40% (Haversine) · faixa etária 25% · disponibilidade 20% · perfil do grupo 15%
- * Regras eliminatórias: célula inativa, lotada (RC06) ou perfil incompatível (ex.: célula feminina
- * para membro masculino). Desempate: mais vagas, depois menor distância.
- */
 import { calcularIdade } from '../common/util';
 
 export const PESOS = { distancia: 0.4, idade: 0.25, disponibilidade: 0.2, perfil: 0.15 } as const;
@@ -30,9 +21,9 @@ export interface CelulaMatch {
   capacidadeMaxima: number;
   capacidadeAtual: number;
   perfilGrupo: string;
-  faixaEtaria: string; // "18-28"
+  faixaEtaria: string;
   diaSemana: string;
-  horario: string; // HH:MM
+  horario: string;
   latitude: number;
   longitude: number;
 }
@@ -51,7 +42,6 @@ export interface ResultadoMatching {
 
 const rad = (g: number) => (g * Math.PI) / 180;
 
-/** Fórmula de Haversine — distância em km entre dois pontos (graus). */
 export function haversine(lat1: number, lng1: number, lat2: number, lng2: number) {
   const dLat = rad(lat2 - lat1);
   const dLng = rad(lng2 - lng1);
@@ -79,7 +69,7 @@ export function pontuarIdade(idade: number | null, faixa: string) {
 }
 
 export function pontuarDisponibilidade(disp: DisponibilidadeMatch[] = [], diaSemana: string, horario: string) {
-  if (!disp.length) return 0.5; // não informou: neutro
+  if (!disp.length) return 0.5;
   const mesmoDia = disp.filter((d) => d.diaSemana === diaSemana);
   if (!mesmoDia.length) return 0;
   const cabe = mesmoDia.some(
@@ -88,7 +78,6 @@ export function pontuarDisponibilidade(disp: DisponibilidadeMatch[] = [], diaSem
   return cabe ? 1 : 0.5;
 }
 
-/** null = incompatível de forma eliminatória. */
 export function pontuarPerfil(m: MembroMatch, idade: number | null, perfilGrupo: string): number | null {
   const interesse = m.perfilInteresse === perfilGrupo ? 1 : null;
   switch (perfilGrupo) {
@@ -119,7 +108,6 @@ export function calcularMatching(
     const perfil = pontuarPerfil(membro, idade, c.perfilGrupo);
     if (perfil === null) continue;
 
-    // sem coordenadas do membro não há como medir distância: pontua 0 (e não elimina a célula)
     const temCoord = membro.latitude !== null && membro.longitude !== null &&
       membro.latitude !== undefined && membro.longitude !== undefined;
     const km = temCoord ? haversine(membro.latitude!, membro.longitude!, c.latitude, c.longitude) : null;

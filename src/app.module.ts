@@ -23,7 +23,6 @@ import { PlataformaModule } from './plataforma/plataforma.module';
 @Module({
   imports: [
     ScheduleModule.forRoot(),
-    // limite geral por IP (rotas sensíveis têm limites próprios com @Throttle)
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     PrismaModule,
     MailModule,
@@ -43,7 +42,6 @@ import { PlataformaModule } from './plataforma/plataforma.module';
     BuscaModule,
     PlataformaModule,
   ],
-  // ThrottlerGuard roda antes do AuthGuard (registrado no AuthModule)
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

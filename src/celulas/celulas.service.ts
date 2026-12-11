@@ -10,13 +10,12 @@ import { UsuarioAutenticado } from '../common/types';
 import { SalvarCelulaDto } from './celulas.dto';
 
 const ORDEM = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
-const FUSO_BRASIL_H = 3; // America/Sao_Paulo = UTC-3 (sem horário de verão desde 2019)
+const FUSO_BRASIL_H = 3;
 
-/** Próxima reunião (ISO UTC) a partir de "dia da semana + HH:MM" no horário de Brasília. */
 export function proximaReuniao(diaSemana: string, horario: string, agora = new Date()): string | null {
   const alvo = ORDEM.indexOf(diaSemana);
   const [h, m] = horario.split(':').map(Number);
-  const local = new Date(agora.getTime() - FUSO_BRASIL_H * 3600_000); // "relógio" de Brasília em campos UTC
+  const local = new Date(agora.getTime() - FUSO_BRASIL_H * 3600_000);
   for (let i = 0; i < 8; i++) {
     const c = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + i, h, m));
     if (c.getUTCDay() === alvo) {
@@ -72,7 +71,6 @@ export class CelulasService {
     return { ...mapCelula(c), integrantes, proximaReuniao: c.ativa ? proximaReuniao(c.dia_semana, c.hora_celula) : null };
   }
 
-  /** Líder precisa ser usuário ATIVO, perfil LIDER, da mesma igreja e sem outra célula ativa. */
   private async validarLider(idIgreja: number, idLider: number, idCelulaAtual?: number) {
     const lider = await this.prisma.usuario.findFirst({ where: { id_usuario: idLider, id_igreja: idIgreja } });
     if (!lider || lider.perfil !== 'LIDER' || !lider.ativo) {
@@ -136,7 +134,6 @@ export class CelulasService {
       });
     }
     const dados = this.dados(dto);
-    // só geocodifica de novo se o CEP mudou (ou se vieram coordenadas manuais)
     let geo: { latitude: number; longitude: number; cidade: string } = {
       latitude: atual.latitude, longitude: atual.longitude, cidade: dto.cidade?.trim() || atual.cidade,
     };

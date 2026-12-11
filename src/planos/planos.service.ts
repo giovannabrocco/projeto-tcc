@@ -27,7 +27,6 @@ export const mapPlano = (p: Plano) => ({
 export class PlanosService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Grava os 3 planos no banco a cada subida da API, mantendo preço e limites iguais aos do TCC (planos.constants.ts). */
   async onModuleInit() {
     for (const p of PLANOS_PADRAO) {
       await this.prisma.plano.upsert({ where: { id_plano: p.id_plano }, create: p, update: p });
@@ -54,15 +53,10 @@ export class PlanosService implements OnModuleInit {
     return { membros, celulas, usuarios };
   }
 
-  /** Recursos em que o uso atual passa do limite do plano informado. */
   excedidos(uso: Uso, limites: Limites): Recurso[] {
     return (Object.keys(limites) as Recurso[]).filter((k) => limites[k] !== null && uso[k] > limites[k]);
   }
 
-  /**
-   * Bloqueia a criação quando o limite do plano foi atingido (403 LIMITE_PLANO).
-   * `qtd` = quantos itens serão criados agora.
-   */
   async verificarLimite(idIgreja: number, recurso: Recurso, qtd = 1) {
     const ass = await this.prisma.assinatura.findUnique({ where: { id_igreja: idIgreja }, include: { Plano: true } });
     if (!ass) return;

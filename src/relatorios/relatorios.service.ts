@@ -6,8 +6,7 @@ import { addMeses } from '../common/util';
 import { haversine } from '../triagem/matching';
 import { UsuarioAutenticado } from '../common/types';
 
-const FUSO_MS = 3 * 3600_000; // Brasília = UTC-3
-/** "relógio" de Brasília representado em campos UTC (para agrupar por dia/mês locais) */
+const FUSO_MS = 3 * 3600_000;
 const local = (d: Date) => new Date(d.getTime() - FUSO_MS);
 const mesDe = (d: Date) => local(d).toISOString().slice(0, 7);
 const diaDe = (d: Date) => local(d).toISOString().slice(0, 10);
@@ -16,7 +15,6 @@ const diaDe = (d: Date) => local(d).toISOString().slice(0, 10);
 export class RelatoriosService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Plano limita quantos meses de histórico aparecem nos relatórios (Essencial 12, Intermediário 24, Premium sem limite). */
   private async historicoDesde(idIgreja: number): Promise<Date | null> {
     const ass = await this.prisma.assinatura.findUnique({ where: { id_igreja: idIgreja }, include: { Plano: true } });
     const meses = ass?.Plano.historico_meses;
@@ -30,7 +28,6 @@ export class RelatoriosService {
     return { ...(inicio ? { gte: inicio } : {}), ...(fim ? { lte: fim } : {}) };
   }
 
-  // ---------------------------------------------------------------- dashboard (todos os perfis)
   async resumo(u: UsuarioAutenticado) {
     const agora = new Date();
     const loc = local(agora);
@@ -100,7 +97,6 @@ export class RelatoriosService {
     };
   }
 
-  // ---------------------------------------------------------------- relatórios do administrador
   async novosMembros(u: UsuarioAutenticado, de?: string, ate?: string) {
     const minimo = await this.historicoDesde(u.idIgreja);
     const lista = await this.prisma.membro.findMany({

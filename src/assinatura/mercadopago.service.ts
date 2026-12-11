@@ -18,7 +18,7 @@ export interface MpPreapproval {
 export interface MpPagamentoRecorrente {
   id: number | string;
   preapproval_id: string;
-  status: string; // scheduled | processed | recycling | cancelled
+  status: string;
   transaction_amount?: number;
   debit_date?: string;
   last_modified?: string;
@@ -27,12 +27,6 @@ export interface MpPagamentoRecorrente {
   [k: string]: unknown;
 }
 
-/**
- * Cliente da API de Assinaturas (preapproval) do Mercado Pago.
- * Fluxo: criamos a assinatura "pendente" -> devolvemos o init_point -> o cliente informa o cartão
- * no ambiente do Mercado Pago (o Conectus NUNCA toca em dados de cartão) -> o MP nos avisa por webhook.
- * Docs: https://www.mercadopago.com.br/developers/pt/docs/subscriptions
- */
 @Injectable()
 export class MercadoPagoService {
   private readonly logger = new Logger('MercadoPago');
@@ -52,9 +46,7 @@ export class MercadoPagoService {
     });
   }
 
-  /** O MP respondeu 404: o recurso não existe (ex.: id de teste do painel). Não adianta o MP reenviar. */
   private naoEncontrado(e: any, o_que: string) {
-    // 404 (não existe) ou 400 (id inválido, como o "123456" do painel): reenviar o webhook não resolve
     if ([400, 404].includes(e?.response?.status)) {
       this.logger.warn(`Mercado Pago não encontrou ${o_que} consultada.`);
       falhar(404, `O Mercado Pago não encontrou ${o_que}.`, { codigo: 'MP_NAO_ENCONTRADO' });
@@ -81,7 +73,7 @@ export class MercadoPagoService {
           external_reference: p.referencia,
           payer_email: p.emailPagador,
           back_url: env.mpBackUrl,
-          status: 'pending', // sem cartão: o cliente conclui no checkout do MP (init_point)
+          status: 'pending',
           auto_recurring: {
             frequency: 1,
             frequency_type: 'months',
@@ -136,12 +128,6 @@ export class MercadoPagoService {
     }
   }
 
-  /**
-   * Valida o cabeçalho x-signature do webhook (HMAC-SHA256 do manifesto
-   * "id:<data.id>;request-id:<x-request-id>;ts:<ts>;"). Sem MP_WEBHOOK_SECRET retorna true:
-   * mesmo assim o estado é SEMPRE relido da API do MP com o nosso token, então um webhook
-   * forjado não consegue alterar nada por conta própria.
-   */
   assinaturaWebhookValida(p: { xSignature?: string; xRequestId?: string; dataId?: string }): boolean {
     const segredo = env.mpWebhookSecret;
     if (!segredo) {

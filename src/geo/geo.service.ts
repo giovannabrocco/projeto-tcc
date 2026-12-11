@@ -13,12 +13,6 @@ export interface Endereco {
   longitude: number | null;
 }
 
-/**
- * CEP -> endereço + coordenadas (necessárias ao cálculo de distância/Haversine do matching).
- * Endereço: 1) BrasilAPI v2  2) ViaCEP.
- * Coordenadas: Nominatim/OpenStreetMap pela rua/bairro; se não achar, a da BrasilAPI; por fim, a da cidade.
- * Resultado fica em cache em memória (CEP não muda).
- */
 @Injectable()
 export class GeoService {
   private readonly logger = new Logger('Geo');
@@ -45,7 +39,6 @@ export class GeoService {
       };
     } catch (e: any) {
       if (e?.response?.status === 404) {
-        // BrasilAPI diz que não existe; confirma no ViaCEP antes de recusar
         end = await this.viaCep(cep);
         if (!end) falhar(400, 'CEP não encontrado.', { campos: { cep: 'CEP não encontrado.' } });
       } else {
@@ -55,9 +48,6 @@ export class GeoService {
       }
     }
 
-    // A BrasilAPI costuma devolver só o centro da cidade (todos os CEPs de Ribeirão Preto caíam no
-    // mesmo ponto e a distância do matching dava sempre 0 km). Por isso tentamos antes a rua/bairro no
-    // Nominatim e só usamos a coordenada da BrasilAPI (ou a da cidade) se não houver nada mais preciso.
     const aproximada = end.latitude !== null && end.longitude !== null
       ? { latitude: end.latitude, longitude: end.longitude }
       : null;
@@ -86,7 +76,6 @@ export class GeoService {
     }
   }
 
-  /** soCidade=false: rua/bairro (ponto preciso); true: só a cidade (último recurso). */
   private async geocodificar(e: Endereco, soCidade: boolean) {
     const consultas = (soCidade
       ? [[e.cidade, e.estado]]

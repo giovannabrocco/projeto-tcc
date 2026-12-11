@@ -2,13 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import { env } from '../config/env';
 
-/**
- * Envio de e-mails, nesta ordem de preferência:
- *  1. Brevo (BREVO_API_KEY): API HTTPS, funciona mesmo onde SMTP é bloqueado (ex.: Railway);
- *  2. SMTP (SMTP_HOST...): bom para rodar localmente;
- *  3. nenhum configurado: o conteúdo é apenas LOGADO no console (desenvolvimento/demonstração).
- * Falha de e-mail nunca derruba a requisição.
- */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger('Mail');
@@ -26,7 +19,6 @@ export class MailService {
     return this.transporter;
   }
 
-  /** Separa "Nome <email>" do SMTP_FROM; sem os sinais de < >, tudo é tratado como e-mail. */
   private get remetente() {
     const m = env.smtpFrom.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
     return m ? { name: m[1] || 'Conectus', email: m[2].trim() } : { name: 'Conectus', email: env.smtpFrom.trim() };

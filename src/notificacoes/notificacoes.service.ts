@@ -3,10 +3,6 @@ import { PrismaService } from '../global/prisma.service';
 import { ListaEsperaService } from '../lista-espera/lista-espera.service';
 import { UsuarioAutenticado } from '../common/types';
 
-/**
- * RF08 — notificação de vaga aberta. É calculada na consulta (sempre reflete a ocupação atual das
- * células, sem fila a manter); o que o usuário já dispensou fica em tb_notificacao_lida.
- */
 @Injectable()
 export class NotificacoesService {
   constructor(

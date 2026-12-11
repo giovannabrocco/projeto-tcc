@@ -21,14 +21,12 @@ export class AuthService {
   ) {}
 
   emitirToken(u: Pick<Usuario, 'id_usuario' | 'perfil' | 'id_igreja'>) {
-    // payload do contrato: { sub, perfil, idIgreja, exp }
     return this.jwt.signAsync(
       { sub: u.id_usuario, perfil: u.perfil, idIgreja: u.id_igreja },
       { expiresIn: `${env.jwtExpiraHoras}h` },
     );
   }
 
-  /** usuário público + situação da assinatura (o front usa para exibir o aviso de bloqueio) */
   async perfilCompleto(idUsuario: number) {
     const u = await this.prisma.usuario.findUnique({
       where: { id_usuario: idUsuario },
@@ -44,7 +42,6 @@ export class AuthService {
       where: { email: email.trim().toLowerCase() },
       include: { igreja: true },
     });
-    // mesma mensagem para e-mail inexistente e senha errada (não revela quais e-mails existem)
     const ok = u ? await bcrypt.compare(senha, u.senha) : await bcrypt.compare(senha, '$2b$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi');
     if (!u || !ok) falhar(401, 'E-mail ou senha inválidos.');
     if (!u.ativo || !u.igreja.ativo) falhar(403, 'Usuário desativado. Procure o administrador.');
@@ -69,7 +66,6 @@ export class AuthService {
     return { mensagem: 'Senha alterada com sucesso.' };
   }
 
-  /** Sempre responde igual, exista o e-mail ou não (evita enumeração de usuários). */
   async esqueciSenha(email: string) {
     const u = await this.prisma.usuario.findUnique({ where: { email: email.trim().toLowerCase() } });
     if (u?.ativo) {

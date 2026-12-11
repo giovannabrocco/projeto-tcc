@@ -14,7 +14,6 @@ import { avaliarAcesso, resumoAcesso } from './situacao';
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const dataOuNulo = (s?: string | null) => (s ? new Date(s) : null);
 
-/** external_reference enviado ao MP: "igreja:12|plano:PREMIUM|cupom:BEMVINDO" */
 const montarRef = (idIgreja: number, plano: string, cupom?: string) =>
   `igreja:${idIgreja}|plano:${plano}${cupom ? `|cupom:${cupom}` : ''}`;
 function lerRef(ref?: string) {
@@ -33,7 +32,6 @@ export class AssinaturaService {
     private readonly mail: MailService,
   ) {}
 
-  // ------------------------------------------------------------------ consulta
   private async carregar(idIgreja: number) {
     const ass = await this.prisma.assinatura.findUnique({
       where: { id_igreja: idIgreja },
@@ -91,7 +89,6 @@ export class AssinaturaService {
     };
   }
 
-  // ------------------------------------------------------------------ cupom
   async validarCupom(codigo: string) {
     const agora = new Date();
     const p = await this.prisma.promocao.findUnique({ where: { codigo: codigo.trim().toUpperCase() } });
@@ -102,7 +99,6 @@ export class AssinaturaService {
       : { valido: false as const, codigo: codigo.trim().toUpperCase(), percDesconto: 0, descricao: '' };
   }
 
-  // ------------------------------------------------------------------ checkout (assinar / reativar)
   async checkout(u: UsuarioAutenticado, p: { plano: string; cupom?: string; emailPagador?: string }) {
     const ass = await this.carregar(u.idIgreja);
     if (ass.mp_preapproval_id && ass.mp_status === 'authorized' && ['ATIVA', 'ATRASADA'].includes(ass.status)) {
@@ -138,7 +134,6 @@ export class AssinaturaService {
     return { initPoint: mpAss.init_point, idAssinaturaMp: mpAss.id, plano: plano.id_plano, valor, percDesconto: perc };
   }
 
-  /** Chamado pelo front ao voltar do checkout (back_url) para não depender só do webhook. */
   async sincronizar(idIgreja: number) {
     const ass = await this.carregar(idIgreja);
     if (ass.mp_preapproval_id && this.mp.configurado) {
@@ -147,7 +142,6 @@ export class AssinaturaService {
     return this.obter(idIgreja);
   }
 
-  // ------------------------------------------------------------------ troca de plano
   private async exigirUsoCabe(idIgreja: number, plano: Plano) {
     const uso = await this.planos.usoDaIgreja(idIgreja);
     const excede = this.planos.excedidos(uso, limitesDoPlano(plano));
@@ -160,12 +154,6 @@ export class AssinaturaService {
     }
   }
 
-  /**
-   * - Em TESTE: troca na hora (ainda não há cobrança).
-   * - Assinante ativo: UPGRADE vale na hora (limites maiores); DOWNGRADE vale no fim do período já pago.
-   *   Em ambos o novo valor passa a ser cobrado no próximo ciclo (sem cobrança proporcional).
-   * - Sem assinatura ativa (cancelada/expirada): precisa passar pelo checkout.
-   */
   async trocarPlano(u: UsuarioAutenticado, idPlanoNovo: string) {
     const ass = await this.carregar(u.idIgreja);
     const novo = await this.planos.obterAtivo(idPlanoNovo);
@@ -202,7 +190,6 @@ export class AssinaturaService {
     };
   }
 
-  // ------------------------------------------------------------------ cancelamento
   async cancelar(u: UsuarioAutenticado) {
     const ass = await this.carregar(u.idIgreja);
     if (['CANCELADA', 'EXPIRADA'].includes(avaliarAcesso(ass).status) && ass.status !== 'TESTE') {
@@ -217,14 +204,12 @@ export class AssinaturaService {
         mp_status: ass.mp_preapproval_id ? 'cancelled' : ass.mp_status,
         dta_cancelamento: new Date(),
         id_plano_pendente: null,
-        // acesso continua até o fim do período já pago (ou do teste)
         dtavencimento: ass.status === 'TESTE' ? (ass.dta_fim_teste ?? new Date()) : (ass.dtavencimento ?? new Date()),
       },
     });
     return { ...(await this.obter(u.idIgreja)), mensagem: 'Assinatura cancelada. O acesso continua até o fim do período já pago.' };
   }
 
-  // ------------------------------------------------------------------ webhooks do Mercado Pago
   async processarWebhook(tipo: string, id: string) {
     if (tipo === 'subscription_preapproval' || tipo === 'preapproval') {
       return this.aplicarPreapproval(await this.mp.obterAssinatura(id));
@@ -235,7 +220,6 @@ export class AssinaturaService {
     this.logger.log(`Webhook "${tipo}" (${id}) ignorado — não faz parte do fluxo de assinatura.`);
   }
 
-  /** Sincroniza o estado local com o objeto "preapproval" do Mercado Pago (idempotente). */
   async aplicarPreapproval(p: MpPreapproval) {
     const ref = lerRef(p.external_reference);
     let ass = await this.prisma.assinatura.findFirst({ where: { mp_preapproval_id: p.id } });
@@ -247,13 +231,12 @@ export class AssinaturaService {
 
     const outroVigente = ass.mp_preapproval_id && ass.mp_preapproval_id !== p.id;
     if (outroVigente) {
-      // já existe outra assinatura MP desta igreja
       if (p.status === 'authorized' && ass.mp_status === 'authorized' && ['ATIVA', 'ATRASADA'].includes(ass.status)) {
         this.logger.warn(`Assinatura duplicada ${p.id}: cancelando para evitar cobrança em dobro.`);
         await this.mp.cancelar(p.id);
         return;
       }
-      if (p.status !== 'authorized') return; // evento de um checkout antigo/abandonado
+      if (p.status !== 'authorized') return;
     }
 
     const dados: Record<string, unknown> = {
@@ -268,7 +251,6 @@ export class AssinaturaService {
       const proxima = dataOuNulo(p.next_payment_date);
       const venc = proxima && (!ass.dtavencimento || proxima > ass.dtavencimento) ? proxima : (ass.dtavencimento ?? addMeses(new Date(), 1));
       Object.assign(dados, { status: 'ATIVA', dtavencimento: venc, dta_cancelamento: null });
-      // plano escolhido no checkout vira o plano atual
       if (ref.plano && ref.plano !== ass.id_plano && ass.status !== 'ATIVA') {
         const pl = await this.prisma.plano.findUnique({ where: { id_plano: ref.plano } });
         if (pl) dados.id_plano = pl.id_plano;
@@ -298,7 +280,6 @@ export class AssinaturaService {
     ]);
   }
 
-  /** Cada cobrança recorrente vira uma Fatura; aprovada => renova o período, recusada => carência. */
   async registrarPagamentoRecorrente(ap: MpPagamentoRecorrente) {
     const ass = await this.prisma.assinatura.findFirst({
       where: { mp_preapproval_id: String(ap.preapproval_id) },
@@ -311,7 +292,7 @@ export class AssinaturaService {
     const pagStatus = ap.payment?.status;
     const aprovado = ap.status === 'processed' && pagStatus === 'approved';
     const recusado = ['recycling', 'cancelled'].includes(ap.status) || ['rejected', 'cancelled'].includes(pagStatus ?? '');
-    if (!aprovado && !recusado) return; // agendada/pendente: nada a registrar ainda
+    if (!aprovado && !recusado) return;
 
     const venc = dataOuNulo(ap.debit_date) ?? new Date();
     const statusFatura: StatusFatura = aprovado ? 'PAGA' : 'RECUSADA';
@@ -342,9 +323,8 @@ export class AssinaturaService {
         const mpAss = await this.mp.obterAssinatura(String(ap.preapproval_id));
         if (mpAss.next_payment_date) proximo = new Date(mpAss.next_payment_date);
       } catch {
-        /* mantém o cálculo local */
       }
-      if (ass.status === 'CANCELADA' || ass.status === 'EXPIRADA') return; // cancelou: não reativa por pagamento tardio
+      if (ass.status === 'CANCELADA' || ass.status === 'EXPIRADA') return;
       await this.prisma.assinatura.update({
         where: { id_assinatura: ass.id_assinatura },
         data: { status: 'ATIVA', dtaultpagamento: new Date(), dtavencimento: proximo },
@@ -362,7 +342,6 @@ export class AssinaturaService {
     }
   }
 
-  /** Aplica o downgrade agendado — se o uso atual não couber, mantém o plano e restaura o valor cobrado. */
   private async aplicarPlanoPendente(idAssinatura: number) {
     const ass = await this.prisma.assinatura.findUnique({
       where: { id_assinatura: idAssinatura },
@@ -375,7 +354,6 @@ export class AssinaturaService {
       await this.prisma.assinatura.update({ where: { id_assinatura: idAssinatura }, data: { id_plano: ass.id_plano_pendente, id_plano_pendente: null } });
       return;
     }
-    // não cabe: mantém o plano atual e devolve o valor cheio no MP
     const desc = await this.prisma.desconto.findFirst({ where: { id_assinatura: idAssinatura } });
     const valor = r2(Number(ass.Plano.valor) * (1 - (desc?.perc_aplicado ?? 0) / 100));
     if (ass.mp_preapproval_id && this.mp.configurado) await this.mp.atualizarValor(ass.mp_preapproval_id, valor).catch(() => null);
@@ -391,8 +369,6 @@ export class AssinaturaService {
     await Promise.all(emails.map((e) => this.mail.aviso(e, assunto, corpo)));
   }
 
-  // ------------------------------------------------------------------ rotinas agendadas
-  /** A cada hora: leva ao banco as transições que o tempo provoca (o guard já bloqueia sem depender disto). */
   @Cron('0 * * * *')
   async rodarCiclo() {
     const agora = new Date();
@@ -423,7 +399,6 @@ export class AssinaturaService {
     return { verificadas: lista.length, alteradas };
   }
 
-  /** Todo dia às 09:00 (Brasília): lembretes de fim de teste e de pagamento em atraso. */
   @Cron('0 9 * * *', { timeZone: 'America/Sao_Paulo' })
   async enviarLembretes() {
     const agora = new Date();

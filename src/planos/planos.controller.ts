@@ -6,7 +6,6 @@ import { PlanosService } from './planos.service';
 export class PlanosController {
   constructor(private readonly planos: PlanosService) {}
 
-  /** Pública: alimenta a tela inicial (seção "Planos") e o formulário de cadastro. */
   @Public()
   @Get()
   listar() {

@@ -17,7 +17,6 @@ export class UsuariosService {
     private readonly mail: MailService,
   ) {}
 
-  /** Busca no tenant (usuário de outra igreja = 404, como manda o contrato). */
   private async doTenant(idIgreja: number, id: number, nome = 'Usuário') {
     const u = await this.prisma.usuario.findFirst({ where: { id_usuario: id, id_igreja: idIgreja }, include: INCLUDE_USUARIO });
     if (!u) falhar(404, `${nome} não encontrado.`);
@@ -100,7 +99,6 @@ export class UsuariosService {
     return mapUsuario(r);
   }
 
-  /** Admin define nova senha temporária para quem esqueceu e não consegue usar o e-mail. */
   async redefinirSenha(admin: UsuarioAutenticado, id: number, senhaTemporaria: string) {
     const alvo = await this.doTenant(admin.idIgreja, id);
     await this.prisma.usuario.update({
@@ -112,7 +110,6 @@ export class UsuariosService {
     return { mensagem: `Nova senha temporária enviada para ${alvo.email}.` };
   }
 
-  // ---- líderes (Figuras 22/23)
   private detalharLider(u: Awaited<ReturnType<UsuariosService['doTenant']>>) {
     const cel = u.celulasLideradas.find((c) => c.ativa);
     return {

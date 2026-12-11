@@ -3,7 +3,6 @@ import { timingSafeEqual } from 'crypto';
 import { env } from '../config/env';
 import { falhar } from '../common/api-exception';
 
-/** Painel interno do dono do SaaS: exige o cabeçalho x-plataforma-key = PLATAFORMA_ADMIN_KEY. */
 @Injectable()
 export class PlataformaGuard implements CanActivate {
   canActivate(ctx: ExecutionContext) {

@@ -16,7 +16,6 @@ export class DisponibilidadeDto {
   horarioFim?: string;
 }
 
-/** Usado em POST e PUT /membros */
 export class SalvarMembroDto {
   @IsString() @IsNotEmpty({ message: 'Informe o nome completo.' }) @MinLength(3, { message: 'Mínimo de 3 caracteres.' }) @MaxLength(120)
   nomeCompleto: string;
@@ -57,7 +56,6 @@ export class SalvarMembroDto {
   @IsOptional() @IsArray() @ArrayMaxSize(21) @ValidateNested({ each: true }) @Type(() => DisponibilidadeDto)
   disponibilidades?: DisponibilidadeDto[];
 
-  /** consentimento LGPD do visitante */
   @IsOptional() @IsBoolean()
   consentimentoLgpd?: boolean;
 

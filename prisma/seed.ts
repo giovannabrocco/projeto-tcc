@@ -1,4 +1,3 @@
-// Dados de demonstração: npm run db:seed  (idempotente: não duplica se a igreja demo já existir)
 import 'dotenv/config';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../src/global/prisma.service';

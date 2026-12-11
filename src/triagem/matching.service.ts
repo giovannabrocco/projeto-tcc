@@ -31,7 +31,6 @@ export const paraCelulaMatch = (c: Celula): CelulaMatch => ({
   longitude: c.longitude,
 });
 
-/** Carrega as células do tenant e executa o algoritmo puro (matching.ts). */
 @Injectable()
 export class MatchingService {
   constructor(private readonly prisma: PrismaService) {}

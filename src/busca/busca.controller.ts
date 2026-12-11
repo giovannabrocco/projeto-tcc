@@ -10,7 +10,6 @@ import { Injectable } from '@nestjs/common';
 export class BuscaService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** RF07 — busca global (mín. 2 caracteres, até 8 resultados de cada tipo). Líder só enxerga membros da própria célula. */
   async buscar(u: UsuarioAutenticado, termo = '') {
     const q = normalizar(termo);
     if (q.length < 2) return { membros: [], celulas: [], lideres: [] };

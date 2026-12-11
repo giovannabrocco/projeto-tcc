@@ -23,7 +23,6 @@ export class IgrejasService {
     private readonly mail: MailService,
   ) {}
 
-  /** Formato do contrato: GET /igrejas/atual */
   private async montar(idIgreja: number) {
     const ig = await this.prisma.igreja.findUnique({
       where: { id_igreja: idIgreja },
@@ -67,11 +66,6 @@ export class IgrejasService {
     return this.montar(u.idIgreja);
   }
 
-  /**
-   * Cadastro de assinante (RF05): cria a igreja (tenant), o 1º administrador e a assinatura em
-   * período de TESTE (TRIAL_DIAS; 0 = pagar antes de usar). Devolve já o token para entrar direto.
-   * O pagamento é feito em seguida com POST /assinatura/checkout.
-   */
   async criar(dto: CriarIgrejaDto) {
     const email = dto.administrador.email.trim().toLowerCase();
     if (await this.prisma.usuario.findUnique({ where: { email } })) {

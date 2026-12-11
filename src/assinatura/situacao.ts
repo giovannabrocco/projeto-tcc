@@ -15,25 +15,12 @@ export type MotivoBloqueio =
   | 'ASSINATURA_EXPIRADA';
 
 export interface Situacao {
-  /** Status "real" levando em conta datas (o banco pode estar defasado até o cron rodar). */
   status: StatusAssinatura;
-  /** true = uso normal; false = SOMENTE LEITURA (bloqueio). */
   liberado: boolean;
   motivoBloqueio: MotivoBloqueio | null;
-  /** Até quando o acesso está garantido (fim do teste / período pago / carência). */
   acessoAte: Date | null;
 }
 
-/**
- * Regra única de acesso da assinatura. Usada pelo guard (a cada requisição), pelo cron e pelo
- * endpoint GET /assinatura — assim o bloqueio não depende de o cron ter rodado.
- *
- *  TESTE     -> liberado até dta_fim_teste
- *  ATIVA     -> liberado até dtavencimento; depois entra na CARÊNCIA (ATRASADA) por N dias
- *  ATRASADA  -> liberado até dtavencimento + carência
- *  CANCELADA -> liberado até dtavencimento (período já pago)
- *  EXPIRADA  -> bloqueado
- */
 export function avaliarAcesso(a: AssinaturaBase, agora = new Date()): Situacao {
   const carencia = env.carenciaDias;
   switch (a.status) {
@@ -64,7 +51,6 @@ export function avaliarAcesso(a: AssinaturaBase, agora = new Date()): Situacao {
   }
 }
 
-/** Versão pronta para JSON (login, /auth/me, GET /assinatura). */
 export function resumoAcesso(a: AssinaturaBase & { id_plano: string }, agora = new Date()) {
   const s = avaliarAcesso(a, agora);
   return {

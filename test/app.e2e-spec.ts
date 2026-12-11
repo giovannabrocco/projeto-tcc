@@ -27,7 +27,6 @@ describe('Conectus API (e2e)', () => {
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
   const dia = (n: number) => new Date(Date.now() + n * 86400000);
 
-  // estado compartilhado entre os passos
   const S: Record<string, any> = {};
 
   beforeAll(async () => {
@@ -50,7 +49,6 @@ describe('Conectus API (e2e)', () => {
   });
   afterAll(async () => { await app.close(); });
 
-  // ------------------------------------------------------------------ cadastro de assinante
   describe('Landing / cadastro', () => {
     it('GET /planos é público e lista os 3 planos', async () => {
       const r = await api().get('/api/planos').expect(200);
@@ -100,7 +98,6 @@ describe('Conectus API (e2e)', () => {
     });
   });
 
-  // ------------------------------------------------------------------ auth
   describe('Autenticação', () => {
     it('login correto devolve token + usuário + situação da assinatura', async () => {
       const r = await api().post('/api/auth/login').send({ email: 'paulo@nova.com', senha: 'senha-forte-1' }).expect(201);
@@ -122,9 +119,8 @@ describe('Conectus API (e2e)', () => {
       const link = mail.enviados.filter((m) => m.assunto === 'redefinir').pop()!.texto;
       const token = link.split('token=')[1];
       await api().post('/api/auth/redefinir-senha').send({ token, novaSenha: 'nova-senha-123' }).expect(201);
-      await api().post('/api/auth/redefinir-senha').send({ token, novaSenha: 'outra-senha-123' }).expect(400); // token de uso único
+      await api().post('/api/auth/redefinir-senha').send({ token, novaSenha: 'outra-senha-123' }).expect(400);
       await api().post('/api/auth/login').send({ email: 'paulo@nova.com', senha: 'nova-senha-123' }).expect(201);
-      // volta a senha para os próximos testes
       await api().post('/api/auth/alterar-senha').set(auth(S.admin)).send({ senhaAtual: 'nova-senha-123', novaSenha: 'senha-forte-1' }).expect(201);
     });
     it('esqueci-senha não revela se o e-mail existe', async () => {
@@ -133,7 +129,6 @@ describe('Conectus API (e2e)', () => {
     });
   });
 
-  // ------------------------------------------------------------------ usuários e limites do plano
   describe('Usuários e limite do plano', () => {
     it('admin cria voluntário e líder; credenciais saem por e-mail', async () => {
       const v = await api().post('/api/usuarios').set(auth(S.admin)).send({ nome: 'Carolina Voluntária', email: 'carol@nova.com', perfil: 'VOLUNTARIO', senhaTemporaria: 'temporaria-1' }).expect(201);
@@ -146,7 +141,6 @@ describe('Conectus API (e2e)', () => {
       S.lider1 = (await api().post('/api/auth/login').send({ email: 'pedro@nova.com', senha: 'temporaria-1' })).body.token;
     });
     it('16º usuário no plano Essencial (limite 15) => 403 LIMITE_PLANO', async () => {
-      // já existem 3 usuários (admin, voluntária e líder): completa os 15 do plano
       for (let i = 4; i <= 15; i++) {
         await api().post('/api/usuarios').set(auth(S.admin)).send({ nome: `Voluntário ${i}`, email: `vol${i}@nova.com`, perfil: 'VOLUNTARIO', senhaTemporaria: 'temporaria-1' }).expect(201);
       }
@@ -170,7 +164,6 @@ describe('Conectus API (e2e)', () => {
     });
   });
 
-  // ------------------------------------------------------------------ células
   describe('Células', () => {
     const base = { capacidadeMaxima: 20, horario: '20:00', diaSemana: 'QUA', perfilGrupo: 'JOVENS', faixaEtaria: '18-28', cep: '04010-100', bairro: 'Vila Mariana' };
     it('cria célula geocodificando o CEP; só admin pode', async () => {
@@ -192,7 +185,6 @@ describe('Conectus API (e2e)', () => {
       S.cel3 = c3.body.idCelula;
     });
     it('CEP inexistente => 400', async () => {
-      // edição de célula existente com CEP inválido (líder é o dela mesma, sem conflito)
       const r = await api().put(`/api/celulas/${S.cel1}`).set(auth(S.admin)).send({ ...base, nomeCelula: 'Vila Mariana - Jovens', cep: '00000-000', idLider: S.idLider1 }).expect(400);
       expect(r.body.campos.cep).toBeDefined();
     });
@@ -205,11 +197,10 @@ describe('Conectus API (e2e)', () => {
     });
   });
 
-  // ------------------------------------------------------------------ membros + triagem
   describe('Membros e triagem', () => {
     const membro = (nome: string, extra: any = {}) => ({
       nomeCompleto: nome, dataNascimento: '2002-05-10', genero: 'F', estadoCivil: 'SOLTEIRO', telefone: '(11) 91234-5678',
-      cep: '04010-100', bairro: 'Vila Mariana', perfilInteresse: 'JOVENS',
+      cep: '04010-100', bairro: 'Vila Mariana', perfilInteresse: 'JOVENS', consentimentoLgpd: true,
       disponibilidades: [{ diaSemana: 'QUA', horarioInicio: '19:00', horarioFim: '22:00' }], ...extra,
     });
 
@@ -281,10 +272,9 @@ describe('Conectus API (e2e)', () => {
       expect([ra.status, rb.status].sort()).toEqual([200, 409]);
       expect([ra.body.codigo, rb.body.codigo]).toContain('CELULA_LOTADA');
       const cel = await prisma.celula.findUnique({ where: { id_celula: S.cel2 } });
-      expect(cel.capacidade_atual).toBe(1); // nunca passa da capacidade
+      expect(cel.capacidade_atual).toBe(1);
       S.perdedor = ra.status === 409 ? a : b;
       S.vencedor = ra.status === 200 ? a : b;
-      // o perdedor continua pendente (a transação desfez a reivindicação)
       const m = await prisma.membro.findUnique({ where: { id_membro: S.perdedor } });
       expect(m.status_membro).toBe('AGUARDANDO_TRIAGEM');
     });
@@ -294,8 +284,8 @@ describe('Conectus API (e2e)', () => {
       S.homem = homem;
       const r = await api().post(`/api/triagem/${homem}/matching`).set(auth(S.vol)).expect(200);
       const ids = r.body.sugestoes.map((s: any) => s.celula.idCelula);
-      expect(ids).not.toContain(S.cel2); // lotada
-      expect(ids).not.toContain(S.cel3); // célula de mulheres
+      expect(ids).not.toContain(S.cel2);
+      expect(ids).not.toContain(S.cel3);
     });
 
     it('triagem manual registra log APROVADA com modo MANUAL', async () => {
@@ -324,7 +314,6 @@ describe('Conectus API (e2e)', () => {
     });
   });
 
-  // ------------------------------------------------------------------ lista de espera + notificações + saída
   describe('Lista de espera, notificações e saída', () => {
     it('membro sem célula vai para a lista de espera; tentativas incrementam', async () => {
       const r = await api().post('/api/lista-espera').set(auth(S.vol)).send({ idMembro: S.perdedor, motivo: 'Célula lotada' }).expect(201);
@@ -335,7 +324,6 @@ describe('Conectus API (e2e)', () => {
       S.espera = r.body.idEspera;
     });
     it('quando abre vaga compatível, aparece notificação (RF08) e pode ser dispensada', async () => {
-      // a célula 1 ainda tem vagas => já há vaga compatível para quem está na espera
       const n = await api().get('/api/notificacoes').set(auth(S.vol)).expect(200);
       expect(n.body.length).toBeGreaterThan(0);
       expect(n.body[0].tipo).toBe('VAGA_DISPONIVEL');
@@ -374,7 +362,6 @@ describe('Conectus API (e2e)', () => {
     });
   });
 
-  // ------------------------------------------------------------------ feedback
   describe('Feedback', () => {
     it('líder registra feedback de membro da sua célula; valida nota e célula', async () => {
       const ac = await api().get('/api/feedbacks/acompanhamento').set(auth(S.lider1)).expect(200);
@@ -388,11 +375,10 @@ describe('Conectus API (e2e)', () => {
     });
   });
 
-  // ------------------------------------------------------------------ relatórios, busca, multitenância
   describe('Relatórios, busca e isolamento entre igrejas', () => {
     it('dashboard (resumo) tem KPIs coerentes', async () => {
       const r = await api().get('/api/relatorios/resumo').set(auth(S.vol)).expect(200);
-      expect(r.body.kpis.membrosAtivos).toBe(2); // m1 e perdedor na cel1
+      expect(r.body.kpis.membrosAtivos).toBe(2);
       expect(r.body.kpis.celulasAtivas).toBe(2);
       expect(r.body.kpis.mediaIntegracao).toBe(5);
       expect(r.body.novosPorMes).toHaveLength(6);
@@ -404,7 +390,7 @@ describe('Conectus API (e2e)', () => {
       expect(o.body.totais.capacidade).toBe(40);
       const n = await api().get('/api/relatorios/novos-membros').set(auth(S.admin)).expect(200);
       expect(n.body.total).toBeGreaterThanOrEqual(5);
-      expect(n.body.historicoDesde).toBeTruthy(); // Intermediário => 12 meses
+      expect(n.body.historicoDesde).toBeTruthy();
       const g = await api().get('/api/relatorios/distribuicao-geografica').set(auth(S.admin)).expect(200);
       expect(g.body.linhas[0].celulaMaisProximaKm).toBe(0);
     });
@@ -413,7 +399,7 @@ describe('Conectus API (e2e)', () => {
       expect(r.body.membros.map((m: any) => m.nomeCompleto)).toContain('Mariana Costa');
       expect((await api().get('/api/busca?q=m').set(auth(S.vol))).body.membros).toEqual([]);
       const lid = await api().get('/api/busca?q=Mariana').set(auth(S.lider1)).expect(200);
-      expect(lid.body.membros).toHaveLength(1); // líder só vê a própria célula
+      expect(lid.body.membros).toHaveLength(1);
     });
     it('outra igreja NÃO enxerga nem altera dados da primeira (RF05)', async () => {
       const r = await api().post('/api/igrejas').send({
@@ -437,7 +423,6 @@ describe('Conectus API (e2e)', () => {
     });
   });
 
-  // ------------------------------------------------------------------ assinatura / Mercado Pago
   describe('Assinatura e pagamento (Mercado Pago)', () => {
     const webhook = (tipo: string, id: string) =>
       api().post(`/api/pagamentos/webhook?data.id=${id}&type=${tipo}`).send({ type: tipo, action: 'updated', data: { id } });
@@ -460,7 +445,7 @@ describe('Conectus API (e2e)', () => {
       expect(c.body).toMatchObject({ valido: true, percDesconto: 20 });
       const r = await api().post('/api/assinatura/checkout').set(auth(S.admin)).send({ plano: 'INTERMEDIARIO', cupom: 'BEMVINDO20', emailPagador: 'pagador@mp.com' }).expect(201);
       expect(r.body.initPoint).toMatch(/^https:\/\/mp\.test\/checkout\//);
-      expect(r.body.valor).toBe(95.2); // 119 - 20%
+      expect(r.body.valor).toBe(95.2);
       S.pre = r.body.idAssinaturaMp;
       expect(mp.assinaturas.get(S.pre).external_reference).toBe(`igreja:${S.idIgreja}|plano:INTERMEDIARIO|cupom:BEMVINDO20`);
     });
@@ -476,7 +461,6 @@ describe('Conectus API (e2e)', () => {
       expect(r.body.podeFazerCheckout).toBe(false);
       expect(Math.round((new Date(r.body.vencimento).getTime() - Date.now()) / 86400000)).toBe(30);
       expect((await prisma.promocao.findUnique({ where: { codigo: 'BEMVINDO20' } })).total_usos).toBe(1);
-      // idempotência: reenvio do mesmo webhook não duplica uso do cupom
       await webhook('subscription_preapproval', S.pre).expect(200);
       expect((await prisma.promocao.findUnique({ where: { codigo: 'BEMVINDO20' } })).total_usos).toBe(1);
       expect(await prisma.evento_Pagamento.count()).toBe(2);
@@ -504,10 +488,9 @@ describe('Conectus API (e2e)', () => {
     it('upgrade vale na hora e atualiza o valor no MP (cupom mantido)', async () => {
       const r = await api().post('/api/assinatura/plano').set(auth(S.admin)).send({ plano: 'PREMIUM' }).expect(200);
       expect(r.body.planoId).toBe('PREMIUM');
-      expect(mp.assinaturas.get(S.pre).auto_recurring.transaction_amount).toBe(183.2); // 229 - 20%
+      expect(mp.assinaturas.get(S.pre).auto_recurring.transaction_amount).toBe(183.2);
     });
     it('downgrade é agendado; bloqueado se o uso não couber no plano menor', async () => {
-      // uso: 17 usuários ativos > limite 15 do Essencial
       const x = await api().post('/api/assinatura/plano').set(auth(S.admin)).send({ plano: 'ESSENCIAL' }).expect(409);
       expect(x.body.codigo).toBe('USO_EXCEDE_PLANO');
       const r = await api().post('/api/assinatura/plano').set(auth(S.admin)).send({ plano: 'INTERMEDIARIO' }).expect(200);
@@ -532,22 +515,19 @@ describe('Conectus API (e2e)', () => {
       const r = await api().get('/api/assinatura').set(auth(S.admin)).expect(200);
       expect(r.body.faturas.find((f: any) => f.status === 'RECUSADA').motivoRecusa).toBe('cc_rejected_insufficient_amount');
       expect(mail.enviados.length).toBeGreaterThan(antes);
-      // vencimento ainda no futuro => segue ATIVA/ATRASADA e liberado
       expect(r.body.liberado).toBe(true);
     });
 
-    // ---------------- bloqueio
     it('BLOQUEIO: vencimento + carência vencidos => somente leitura (GET ok, escrita 403 ASSINATURA_BLOQUEADA)', async () => {
       await prisma.assinatura.update({ where: { id_igreja: S.idIgreja }, data: { status: 'ATRASADA', dtavencimento: dia(-6) } });
       const a = await api().get('/api/assinatura').set(auth(S.admin)).expect(200);
       expect(a.body.liberado).toBe(false);
       expect(a.body.motivoBloqueio).toBe('PAGAMENTO_ATRASADO');
-      await api().get('/api/membros').set(auth(S.vol)).expect(200); // leitura continua
+      await api().get('/api/membros').set(auth(S.vol)).expect(200);
       const r = await api().post('/api/membros').set(auth(S.vol)).send({ nomeCompleto: 'Bloqueado', dataNascimento: '2000-01-01', genero: 'F', estadoCivil: 'SOLTEIRO', telefone: '11999998888', cep: '04010100', bairro: 'x' }).expect(403);
       expect(r.body.codigo).toBe('ASSINATURA_BLOQUEADA');
       const t = await api().post(`/api/triagem/${S.homem}/matching`).set(auth(S.vol)).expect(403);
       expect(t.body.codigo).toBe('ASSINATURA_BLOQUEADA');
-      // cobrança/regularização segue liberada
       await api().get('/api/assinatura').set(auth(S.admin)).expect(200);
     });
     it('cron persiste a transição (EXPIRADA)', async () => {
@@ -556,16 +536,15 @@ describe('Conectus API (e2e)', () => {
       expect(a.status).toBe('EXPIRADA');
     });
     it('pagamento aprovado depois do atraso destrava o sistema? (assinatura EXPIRADA exige novo checkout)', async () => {
-      // a assinatura MP foi cancelada pelo MP após as falhas
       mp.assinaturas.get(S.pre).status = 'cancelled';
       await prisma.assinatura.update({ where: { id_igreja: S.idIgreja }, data: { status: 'CANCELADA', mp_status: 'cancelled' } });
-      const co = await api().post('/api/assinatura/checkout').set(auth(S.admin)).send({ plano: 'INTERMEDIARIO' }).expect(201); // checkout liberado mesmo bloqueado
+      const co = await api().post('/api/assinatura/checkout').set(auth(S.admin)).send({ plano: 'INTERMEDIARIO' }).expect(201);
       mp.autorizar(co.body.idAssinaturaMp, dia(30));
       await webhook('subscription_preapproval', co.body.idAssinaturaMp).expect(200);
       const a = await api().get('/api/assinatura').set(auth(S.admin)).expect(200);
       expect(a.body.status).toBe('ATIVA');
       expect(a.body.liberado).toBe(true);
-      await api().post(`/api/triagem/${S.homem}/matching`).set(auth(S.vol)).expect(200); // voltou a escrever
+      await api().post(`/api/triagem/${S.homem}/matching`).set(auth(S.vol)).expect(200);
       S.pre2 = co.body.idAssinaturaMp;
     });
     it('cancelar: cancela no MP, mantém acesso até o fim do período pago, depois bloqueia', async () => {
@@ -602,7 +581,6 @@ describe('Conectus API (e2e)', () => {
     });
   });
 
-  // ------------------------------------------------------------------ painel da plataforma
   describe('Plataforma', () => {
     it('lista igrejas com situação da assinatura (exige chave)', async () => {
       await api().get('/api/plataforma/igrejas').expect(401);

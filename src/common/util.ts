@@ -1,4 +1,3 @@
-/** Remove acentos e caixa para buscas ("São Paulo" == "sao paulo"). */
 export const normalizar = (s = '') =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
