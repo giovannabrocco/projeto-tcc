@@ -23,6 +23,11 @@ export function calcularIdade(nascimento: Date | string | null, hoje = new Date(
 
 export const isoData = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 
+export function hojeBrasilia(agora = new Date()): Date {
+  const [a, m, d] = agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, d));
+}
+
 export const addDias = (d: Date, dias: number) => new Date(d.getTime() + dias * 86400000);
 
 export const addMeses = (d: Date, meses: number) => {
