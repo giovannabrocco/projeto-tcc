@@ -4,7 +4,8 @@ import { MembrosService } from '../membros/membros.service';
 import { falhar } from '../common/api-exception';
 import { INCLUDE_MEMBRO, mapCelula, mapLog, mapMembro, resumoCelula } from '../common/mappers';
 import { UsuarioAutenticado } from '../common/types';
-import { calcularMatching, SCORE_MINIMO } from './matching';
+import { calcularMatching, pontuarPerfil, SCORE_MINIMO } from './matching';
+import { calcularIdade, hojeBrasilia } from '../common/util';
 import { MatchingService, paraCelulaMatch, paraMembroMatch } from './matching.service';
 import { AlocacaoDto, RejeicaoDto } from './triagem.dto';
 
@@ -95,9 +96,14 @@ export class TriagemService {
     if (cel.capacidade_atual >= cel.capacidade_maxima) {
       falhar(409, `A célula "${cel.nome_celula}" atingiu a capacidade máxima. Escolha outra célula.`, { codigo: 'CELULA_LOTADA' });
     }
+    const membroMatch = paraMembroMatch(m);
+    if (pontuarPerfil(membroMatch, calcularIdade(m.data_nascimento), cel.perfil_grupo) === null) {
+      const publico = cel.perfil_grupo === 'MULHERES' ? 'mulheres' : 'homens';
+      falhar(409, `A célula "${cel.nome_celula}" é exclusiva para ${publico}. Escolha outra célula.`, { codigo: 'PERFIL_INCOMPATIVEL' });
+    }
     const modo = dto.modo ?? 'MANUAL';
     // escore da célula escolhida, calculado ANTES de consumir a vaga (para o log da triagem manual)
-    const calc = calcularMatching(paraMembroMatch(m), [paraCelulaMatch(cel)], { limite: 1 })[0];
+    const calc = calcularMatching(membroMatch, [paraCelulaMatch(cel)], { limite: 1 })[0];
 
     const idLog = await this.prisma.$transaction(async (tx) => {
       const reivindicado = await tx.membro.updateMany({
@@ -146,7 +152,7 @@ export class TriagemService {
         data: { status: 'RESOLVIDO', dtaresolucao: new Date() },
       });
       await tx.historico_Celulas.create({
-        data: { id_membro: idMembro, id_celula: dto.idCelula, dta_entrada: new Date() },
+        data: { id_membro: idMembro, id_celula: dto.idCelula, dta_entrada: hojeBrasilia() },
       });
       await tx.membro.update({
         where: { id_membro: idMembro },
