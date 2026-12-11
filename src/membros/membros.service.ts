@@ -7,7 +7,7 @@ import { falhar } from '../common/api-exception';
 import {
   INCLUDE_MEMBRO, mapFeedback, mapHistorico, mapLog, mapMembro,
 } from '../common/mappers';
-import { normalizar, somenteDigitos } from '../common/util';
+import { hojeBrasilia, normalizar, somenteDigitos } from '../common/util';
 import { UsuarioAutenticado } from '../common/types';
 import { SalvarMembroDto } from './membros.dto';
 
@@ -176,7 +176,7 @@ export class MembrosService {
     const r = await this.prisma.$transaction(async (tx) => {
       await tx.historico_Celulas.updateMany({
         where: { id_membro: id, dta_saida: null },
-        data: { dta_saida: new Date(), motivo_saida: motivo.trim() },
+        data: { dta_saida: hojeBrasilia(), motivo_saida: motivo.trim() },
       });
       await tx.celula.updateMany({
         where: { id_celula: m.id_celula_alocada, capacidade_atual: { gt: 0 } },
