@@ -5,7 +5,7 @@ import { PlanosService } from '../planos/planos.service';
 import { GeoService } from '../geo/geo.service';
 import { falhar } from '../common/api-exception';
 import { INCLUDE_CELULA, mapCelula } from '../common/mappers';
-import { normalizar, somenteDigitos } from '../common/util';
+import { hojeBrasilia, normalizar, somenteDigitos } from '../common/util';
 import { UsuarioAutenticado } from '../common/types';
 import { SalvarCelulaDto } from './celulas.dto';
 
@@ -167,7 +167,7 @@ export class CelulasService {
         codigo: 'CONFIRMACAO_NECESSARIA',
       });
     }
-    const hoje = new Date();
+    const hoje = hojeBrasilia();
     const atualizada = await this.prisma.$transaction(async (tx) => {
       if (vinculados.length) {
         await tx.historico_Celulas.updateMany({
