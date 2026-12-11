@@ -50,7 +50,7 @@ http POST $API/celulas $A nomeCelula="Centro - Jovens" idLider:=2 capacidadeMaxi
 export VOL=$(http --print=b POST $API/auth/login email=carol@teste.com senha=temporaria-1 | jq -r .token)
 http POST $API/membros "Authorization:Bearer $VOL" nomeCompleto="Mariana Costa" dataNascimento=2002-05-10 \
   genero=F estadoCivil=SOLTEIRO telefone="(16) 99999-1234" cep=14015-040 bairro=Centro perfilInteresse=JOVENS \
-  disponibilidades:='[{"diaSemana":"QUA","horarioInicio":"19:00","horarioFim":"22:00"}]'
+  consentimentoLgpd:=true disponibilidades:='[{"diaSemana":"QUA","horarioInicio":"19:00","horarioFim":"22:00"}]'
 
 # Triagem
 http GET  $API/triagem/pendentes "Authorization:Bearer $VOL"

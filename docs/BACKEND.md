@@ -159,7 +159,7 @@ painel interno da plataforma, auditoria de webhooks, lembretes por e-mail, rate 
 Sem `SMTP_HOST` os e-mails só aparecem no log do servidor (útil em dev).
 
 ## 8. Pontos essenciais que não estavam mapeados (sugestões)
-- **LGPD**: coletar o consentimento (`indlgpd`) no cadastro do membro e ter política de privacidade/termos de uso na landing; já existe a exclusão definitiva.
+- **LGPD**: o cadastro do membro exige `consentimentoLgpd: true` (400 com o campo indicado, gravado em `indlgpd`); falta a política de privacidade e os termos de uso na landing. A exclusão definitiva já existe.
 - **Duplicidade de membro** (mesmo nome+telefone) — hoje só o e-mail é único.
 - **Aviso por e-mail ao voluntário** quando abre vaga para quem está na lista de espera (hoje é notificação na tela).
 - **Nota fiscal / dados de cobrança** (CNPJ/CPF da igreja) — o MP cobra, mas a emissão de NF é por fora.

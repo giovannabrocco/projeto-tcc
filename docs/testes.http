@@ -87,6 +87,7 @@ Content-Type: {{contentType}}
 {
   "nomeCompleto": "Mariana Costa", "dataNascimento": "2002-05-10", "genero": "F", "estadoCivil": "SOLTEIRO",
   "telefone": "(16) 99999-1234", "cep": "14015-040", "bairro": "Centro", "perfilInteresse": "JOVENS",
+  "consentimentoLgpd": true,
   "disponibilidades": [ { "diaSemana": "QUA", "horarioInicio": "19:00", "horarioFim": "22:00" } ]
 }
 
