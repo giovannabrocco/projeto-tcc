@@ -35,13 +35,13 @@ export class MembrosService {
 
   async listar(u: UsuarioAutenticado, f: Record<string, string>) {
     const where: Prisma.MembroWhereInput = { id_igreja: u.idIgreja };
+    if (f.status) where.status_membro = f.status as any;
+    if (f.idCelula) where.id_celula_alocada = Number(f.idCelula);
     if (u.perfil === 'LIDER') {
       const cel = await this.celulaDoLider(u.idUsuario);
       if (!cel) return [];
       where.id_celula_alocada = cel.id_celula;
     }
-    if (f.status) where.status_membro = f.status as any;
-    if (f.idCelula) where.id_celula_alocada = Number(f.idCelula);
     if (f.de || f.ate) {
       where.dtahora_cadastro = {
         ...(f.de ? { gte: new Date(`${f.de}T00:00:00.000-03:00`) } : {}),
